@@ -1,8 +1,91 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type {
+  AnalyticsSummaryCards,
+  HisabAnswer,
+  TrendPoint,
+} from "@/lib/analytics/summary";
+import { SummaryCards } from "@/components/analytics/SummaryCards";
+import { TrendChart } from "@/components/analytics/TrendChart";
+import { HisabVoiceQuery } from "@/components/analytics/HisabVoiceQuery";
+import { speakConfirmation } from "@/lib/tts/speak";
+import { useCalculatorStore } from "@/lib/state/calculatorStore";
+
+interface AnalyticsResponse {
+  cards: AnalyticsSummaryCards;
+  dailySeries: TrendPoint[];
+  monthlySeries: TrendPoint[];
+  hisab: HisabAnswer | null;
+}
+
+const EMPTY_CARDS: AnalyticsSummaryCards = {
+  todaysSales: 0,
+  paidCashUpi: 0,
+  newUdhaar: 0,
+  udhaarRecovered: 0,
+  totalPendingUdhaar: 0,
+};
+
 export default function AnalyticsPage() {
+  const ttsEnabled = useCalculatorStore((s) => s.ttsEnabled);
+  const [data, setData] = useState<AnalyticsResponse>({
+    cards: EMPTY_CARDS,
+    dailySeries: [],
+    monthlySeries: [],
+    hisab: null,
+  });
+  const [loading, setLoading] = useState(true);
+  const [asking, setAsking] = useState(false);
+
+  const loadAnalytics = useCallback(
+    async (query?: string) => {
+      if (query) setAsking(true);
+      try {
+        const url = query
+          ? `/api/analytics?query=${encodeURIComponent(query)}`
+          : "/api/analytics";
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const json = (await res.json()) as AnalyticsResponse;
+        setData(json);
+        if (json.hisab?.answerText) {
+          speakConfirmation(json.hisab.answerText, ttsEnabled);
+        }
+      } finally {
+        setLoading(false);
+        setAsking(false);
+      }
+    },
+    [ttsEnabled]
+  );
+
+  useEffect(() => {
+    void loadAnalytics();
+  }, [loadAnalytics]);
+
   return (
-    <section className="flex-1 p-4">
-      <h1 className="text-lg font-bold text-slate-900">Analytics</h1>
-      <p className="mt-1 text-sm text-slate-500">Hisab summary and trends will appear here.</p>
+    <section className="flex-1 p-3 bg-slate-100/70 space-y-3">
+      <HisabVoiceQuery
+        hisab={data.hisab}
+        loading={asking}
+        onAsk={(q) => void loadAnalytics(q)}
+      />
+
+      {loading ? (
+        <p className="py-8 text-center text-sm text-slate-500">Loading Analytics...</p>
+      ) : (
+        <>
+          <SummaryCards
+            cards={data.cards}
+            highlighted={data.hisab?.highlightCards ?? []}
+          />
+          <TrendChart
+            dailySeries={data.dailySeries}
+            monthlySeries={data.monthlySeries}
+          />
+        </>
+      )}
     </section>
   );
 }

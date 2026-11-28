@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCalculatorStore } from "@/lib/state/calculatorStore";
 import { useVoiceInput } from "@/lib/stt/useVoiceInput";
 import { speakConfirmation } from "@/lib/tts/speak";
+import type { RememberedRate } from "@/types/parser";
 import { TotalDisplay } from "./TotalDisplay";
 import { ReceiptTape } from "./ReceiptTape";
 import { ConfirmChip } from "./ConfirmChip";
@@ -14,6 +15,7 @@ import { SampleCommandsDrawer } from "./SampleCommandsDrawer";
 
 export function CalculatorScreen() {
   const router = useRouter();
+  const [saving, setSaving] = useState(false);
   const {
     tapeRows,
     runningTotal,
@@ -25,9 +27,67 @@ export function CalculatorScreen() {
     editRow,
     removeRow,
     setPendingSplit,
+    setRateMemory,
     setStatusMessage,
     resetTape,
   } = useCalculatorStore();
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/item-rates")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { itemRates?: RememberedRate[] } | null) => {
+        if (!active || !data?.itemRates) return;
+        const map: Record<string, RememberedRate> = {};
+        for (const r of data.itemRates) {
+          map[r.itemName.toLowerCase()] = r;
+        }
+        setRateMemory(map);
+      })
+      .catch(() => {
+        // Offline / cache fallback handled in Module 7
+      });
+    return () => {
+      active = false;
+    };
+  }, [setRateMemory]);
+
+  const handleVoiceRepayment = useCallback(
+    async (customerName: string, amount: number) => {
+      setSaving(true);
+      try {
+        const res = await fetch("/api/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "REPAYMENT",
+            items: [],
+            total: amount,
+            paidAmount: amount,
+            creditAmount: 0,
+            customerName,
+          }),
+        });
+        const data = (await res.json()) as { customerBalance?: number | null; error?: string };
+        if (!res.ok) {
+          setStatusMessage({ type: "error", text: data.error ?? "Repayment save nahi hua." });
+          return;
+        }
+        const balText =
+          typeof data.customerBalance === "number"
+            ? `, naya balance ${new Intl.NumberFormat("en-IN").format(data.customerBalance)}`
+            : "";
+        const msg = `${amount} rupaye ${customerName} ke khate mein jama ho gaye${balText}.`;
+        setStatusMessage({ type: "success", text: msg });
+        speakConfirmation(msg, ttsEnabled);
+      } catch {
+        setStatusMessage({ type: "error", text: "Network error while saving repayment." });
+      } finally {
+        setSaving(false);
+      }
+    },
+    [setStatusMessage, ttsEnabled]
+  );
 
   const handleTranscript = useCallback(
     (phrase: string) => {
@@ -46,9 +106,7 @@ export function CalculatorScreen() {
         const cust = res.repayment.customerName;
         const amt = res.repayment.amount;
         if (cust && amt) {
-          const msg = `${amt} rupaye ${cust} ke khate mein jama ho gaye.`;
-          setStatusMessage({ type: "success", text: msg });
-          speakConfirmation(msg, ttsEnabled);
+          void handleVoiceRepayment(cust, amt);
         } else {
           setStatusMessage({
             type: "warning",
@@ -57,7 +115,7 @@ export function CalculatorScreen() {
         }
       }
     },
-    [processTranscript, router, setStatusMessage, ttsEnabled]
+    [handleVoiceRepayment, processTranscript, router, setStatusMessage]
   );
 
   const voice = useVoiceInput(handleTranscript);
@@ -65,21 +123,77 @@ export function CalculatorScreen() {
   const activeRows = tapeRows.filter((r) => r.status !== "corrected" && r.status !== "removed");
   const amberCount = activeRows.filter((r) => r.status === "amber").length;
 
-  function handleSaveSplit() {
-    if (!pendingSplit) return;
-    if (pendingSplit.creditAmount > 0 && !pendingSplit.customerName.trim()) {
+  async function persistSale(split: {
+    mode: "CASH" | "UPI";
+    paidAmount: number;
+    creditAmount: number;
+    customerName: string;
+  }) {
+    if (saving || activeRows.length === 0) return;
+    if (split.creditAmount > 0 && !split.customerName.trim()) {
       setStatusMessage({ type: "warning", text: "Kis customer ke udhaar mein daalna hai?" });
       return;
     }
 
-    const msg =
-      pendingSplit.creditAmount > 0
-        ? `${pendingSplit.creditAmount} rupaye ${pendingSplit.customerName} ke udhaar mein save ho gaye.`
-        : `${pendingSplit.paidAmount} rupaye ${pendingSplit.mode} mein save ho gaye.`;
+    setSaving(true);
+    try {
+      const rateUpdates = activeRows
+        .filter((r) => r.status === "confirmed" && r.unitRate > 0)
+        .map((r) => ({
+          itemName: r.itemName,
+          lastRate: r.unitRate,
+          unit: r.unit,
+        }));
 
-    resetTape();
-    setStatusMessage({ type: "success", text: msg });
-    speakConfirmation(msg, ttsEnabled);
+      const res = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "SALE",
+          items: activeRows.map((r) => ({
+            itemName: r.itemName,
+            displayName: r.displayName,
+            quantity: r.quantity,
+            unit: r.unit,
+            unitRate: r.unitRate,
+            lineTotal: r.lineTotal,
+          })),
+          total: runningTotal,
+          paidAmount: split.paidAmount,
+          creditAmount: split.creditAmount,
+          customerName: split.customerName.trim() || undefined,
+          rateUpdates,
+        }),
+      });
+
+      const data = (await res.json()) as { customerBalance?: number | null; error?: string };
+      if (!res.ok) {
+        setStatusMessage({ type: "error", text: data.error ?? "Bill save nahi hua." });
+        return;
+      }
+
+      const balText =
+        typeof data.customerBalance === "number"
+          ? `, naya balance ${new Intl.NumberFormat("en-IN").format(data.customerBalance)}`
+          : "";
+      const msg =
+        split.creditAmount > 0
+          ? `${split.creditAmount} rupaye ${split.customerName} ke udhaar mein save ho gaye${balText}.`
+          : `${split.paidAmount} rupaye ${split.mode} mein save ho gaye.`;
+
+      resetTape();
+      setStatusMessage({ type: "success", text: msg });
+      speakConfirmation(msg, ttsEnabled);
+    } catch {
+      setStatusMessage({ type: "error", text: "Network error. Please try again." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleSaveSplit() {
+    if (!pendingSplit) return;
+    void persistSale(pendingSplit);
   }
 
   function handleEditLast() {
@@ -168,8 +282,18 @@ export function CalculatorScreen() {
       />
 
       <QuickActions
-        hasItems={activeRows.length > 0}
-        onConfirm={pendingSplit ? handleSaveSplit : handleMarkPaid}
+        hasItems={activeRows.length > 0 && !saving}
+        onConfirm={
+          pendingSplit
+            ? handleSaveSplit
+            : () =>
+                void persistSale({
+                  mode: "CASH",
+                  paidAmount: runningTotal,
+                  creditAmount: 0,
+                  customerName: "",
+                })
+        }
         onEditLast={handleEditLast}
         onMarkPaid={handleMarkPaid}
         onMarkUdhaar={handleMarkUdhaar}

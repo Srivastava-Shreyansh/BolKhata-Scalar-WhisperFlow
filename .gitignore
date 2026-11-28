@@ -1,0 +1,28 @@
+# Dependencies & build output
+node_modules/
+.next/
+out/
+dist/
+
+# Environment files
+.env
+.env*.local
+
+# Agent specs & local test artifacts (kept uncommitted per repo policy)
+.agents/
+tests/
+vitest.config.ts
+*.test.ts
+*.test.tsx
+*.spec.ts
+*.spec.tsx
+coverage/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.tsbuildinfo
+*.tsbuildinfo
+next-env.d.ts

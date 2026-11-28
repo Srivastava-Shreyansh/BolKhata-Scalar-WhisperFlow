@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCalculatorStore } from "@/lib/state/calculatorStore";
 import { useVoiceInput } from "@/lib/stt/useVoiceInput";
 import { speakConfirmation } from "@/lib/tts/speak";
-import type { RememberedRate } from "@/types/parser";
+import { CACHE_KEYS, readCache, writeCache } from "@/lib/state/indexedDbCache";
+import { VoiceStatusBanner } from "@/components/shared/VoiceStatusBanner";
+import type { ParsedLineItem, RememberedRate } from "@/types/parser";
 import { TotalDisplay } from "./TotalDisplay";
 import { ReceiptTape } from "./ReceiptTape";
 import { ConfirmChip } from "./ConfirmChip";
@@ -16,9 +18,11 @@ import { SampleCommandsDrawer } from "./SampleCommandsDrawer";
 export function CalculatorScreen() {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [usingCache, setUsingCache] = useState(false);
   const {
     tapeRows,
     runningTotal,
+    rateMemory,
     pendingSplit,
     statusMessage,
     ttsEnabled,
@@ -32,25 +36,60 @@ export function CalculatorScreen() {
     resetTape,
   } = useCalculatorStore();
 
+  // Hydrate cached tape & rate memory immediately, then refresh rates from API
   useEffect(() => {
     let active = true;
-    fetch("/api/item-rates")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { itemRates?: RememberedRate[] } | null) => {
-        if (!active || !data?.itemRates) return;
+
+    async function hydrate() {
+      const [cachedTape, cachedRates] = await Promise.all([
+        readCache<{ tapeRows: ParsedLineItem[]; runningTotal: number }>(CACHE_KEYS.TAPE),
+        readCache<Record<string, RememberedRate>>(CACHE_KEYS.RATE_MEMORY),
+      ]);
+
+      if (!active) return;
+      if (cachedRates && Object.keys(cachedRates).length > 0) {
+        setRateMemory(cachedRates);
+      }
+      if (cachedTape && cachedTape.tapeRows.length > 0 && useCalculatorStore.getState().tapeRows.length === 0) {
+        useCalculatorStore.setState({
+          tapeRows: cachedTape.tapeRows,
+          runningTotal: cachedTape.runningTotal,
+        });
+      }
+
+      try {
+        const res = await fetch("/api/item-rates");
+        if (!res.ok) throw new Error("fetch failed");
+        const data = (await res.json()) as { itemRates?: RememberedRate[] };
+        if (!active || !data.itemRates) return;
         const map: Record<string, RememberedRate> = {};
         for (const r of data.itemRates) {
           map[r.itemName.toLowerCase()] = r;
         }
         setRateMemory(map);
-      })
-      .catch(() => {
-        // Offline / cache fallback handled in Module 7
-      });
+        setUsingCache(false);
+        await writeCache(CACHE_KEYS.RATE_MEMORY, map);
+      } catch {
+        if (active) setUsingCache(true);
+      }
+    }
+
+    void hydrate();
     return () => {
       active = false;
     };
   }, [setRateMemory]);
+
+  // Persist live tape & rateMemory to IndexedDB cache
+  useEffect(() => {
+    void writeCache(CACHE_KEYS.TAPE, { tapeRows, runningTotal });
+  }, [tapeRows, runningTotal]);
+
+  useEffect(() => {
+    if (Object.keys(rateMemory).length > 0) {
+      void writeCache(CACHE_KEYS.RATE_MEMORY, rateMemory);
+    }
+  }, [rateMemory]);
 
   const handleVoiceRepayment = useCallback(
     async (customerName: string, amount: number) => {
@@ -182,6 +221,7 @@ export function CalculatorScreen() {
           : `${split.paidAmount} rupaye ${split.mode} mein save ho gaye.`;
 
       resetTape();
+      void writeCache(CACHE_KEYS.TAPE, { tapeRows: [], runningTotal: 0 });
       setStatusMessage({ type: "success", text: msg });
       speakConfirmation(msg, ttsEnabled);
     } catch {
@@ -231,22 +271,7 @@ export function CalculatorScreen() {
         amberCount={amberCount}
       />
 
-      {statusMessage && (
-        <div
-          role="status"
-          className={`rounded-xl border px-3 py-2 text-xs font-medium ${
-            statusMessage.type === "success"
-              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-              : statusMessage.type === "warning"
-                ? "border-amber-300 bg-amber-50 text-amber-900"
-                : statusMessage.type === "error"
-                  ? "border-red-300 bg-red-50 text-red-900"
-                  : "border-teal-200 bg-teal-50 text-teal-900"
-          }`}
-        >
-          {statusMessage.text}
-        </div>
-      )}
+      <VoiceStatusBanner statusMessage={statusMessage} usingCachedData={usingCache} />
 
       <ReceiptTape
         rows={tapeRows}

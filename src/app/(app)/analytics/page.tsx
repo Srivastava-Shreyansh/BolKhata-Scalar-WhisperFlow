@@ -9,6 +9,8 @@ import type {
 import { SummaryCards } from "@/components/analytics/SummaryCards";
 import { TrendChart } from "@/components/analytics/TrendChart";
 import { HisabVoiceQuery } from "@/components/analytics/HisabVoiceQuery";
+import { VoiceStatusBanner } from "@/components/shared/VoiceStatusBanner";
+import { CACHE_KEYS, readCache, writeCache } from "@/lib/state/indexedDbCache";
 import { speakConfirmation } from "@/lib/tts/speak";
 import { useCalculatorStore } from "@/lib/state/calculatorStore";
 
@@ -35,6 +37,7 @@ export default function AnalyticsPage() {
     monthlySeries: [],
     hisab: null,
   });
+  const [usingCache, setUsingCache] = useState(false);
   const [loading, setLoading] = useState(true);
   const [asking, setAsking] = useState(false);
 
@@ -46,11 +49,19 @@ export default function AnalyticsPage() {
           ? `/api/analytics?query=${encodeURIComponent(query)}`
           : "/api/analytics";
         const res = await fetch(url);
-        if (!res.ok) return;
+        if (!res.ok) throw new Error("fetch failed");
         const json = (await res.json()) as AnalyticsResponse;
         setData(json);
+        setUsingCache(false);
+        await writeCache(CACHE_KEYS.ANALYTICS, json);
         if (json.hisab?.answerText) {
           speakConfirmation(json.hisab.answerText, ttsEnabled);
+        }
+      } catch {
+        const cached = await readCache<AnalyticsResponse>(CACHE_KEYS.ANALYTICS);
+        if (cached) {
+          setData(cached);
+          setUsingCache(true);
         }
       } finally {
         setLoading(false);
@@ -66,6 +77,8 @@ export default function AnalyticsPage() {
 
   return (
     <section className="flex-1 p-3 bg-slate-100/70 space-y-3">
+      <VoiceStatusBanner usingCachedData={usingCache} />
+
       <HisabVoiceQuery
         hisab={data.hisab}
         loading={asking}

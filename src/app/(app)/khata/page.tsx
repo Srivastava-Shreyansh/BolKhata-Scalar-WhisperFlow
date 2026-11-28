@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { CustomerDetailDTO, CustomerSummary } from "@/types/customer";
 import { CustomerList } from "@/components/khata/CustomerList";
 import { CustomerDetail } from "@/components/khata/CustomerDetail";
+import { VoiceStatusBanner } from "@/components/shared/VoiceStatusBanner";
+import { CACHE_KEYS, readCache, writeCache } from "@/lib/state/indexedDbCache";
 import { speakConfirmation } from "@/lib/tts/speak";
 import { useCalculatorStore } from "@/lib/state/calculatorStore";
 
@@ -13,6 +15,7 @@ export default function KhataPage() {
   const [search, setSearch] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerDetailDTO | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [usingCache, setUsingCache] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadCustomers = useCallback(async (query: string) => {
@@ -21,9 +24,20 @@ export default function KhataPage() {
         ? `/api/customers?search=${encodeURIComponent(query.trim())}`
         : "/api/customers";
       const res = await fetch(url);
-      if (!res.ok) return;
+      if (!res.ok) throw new Error("fetch failed");
       const data = (await res.json()) as { customers: CustomerSummary[] };
       setCustomers(data.customers);
+      setUsingCache(false);
+      if (!query.trim()) {
+        await writeCache(CACHE_KEYS.CUSTOMERS, data.customers);
+      }
+    } catch {
+      const cached = await readCache<CustomerSummary[]>(CACHE_KEYS.CUSTOMERS);
+      if (cached) {
+        const q = query.trim().toLowerCase();
+        setCustomers(q ? cached.filter((c) => c.name.toLowerCase().includes(q)) : cached);
+        setUsingCache(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -52,11 +66,10 @@ export default function KhataPage() {
 
   return (
     <section className="flex-1 p-3 bg-slate-100/70 space-y-3">
-      {banner && (
-        <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
-          {banner}
-        </div>
-      )}
+      <VoiceStatusBanner
+        usingCachedData={usingCache}
+        statusMessage={banner ? { type: "success", text: banner } : null}
+      />
 
       {loading ? (
         <p className="py-10 text-center text-sm text-slate-500">Loading Udhaar Khata...</p>

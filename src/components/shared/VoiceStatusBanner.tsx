@@ -8,6 +8,32 @@ interface VoiceStatusBannerProps {
   usingCachedData?: boolean;
 }
 
+const STATUS_META: Record<
+  StatusMessage["type"],
+  { prefix: string; classes: string; role: "status" | "alert" }
+> = {
+  success: {
+    prefix: "Saved",
+    classes: "border-emerald-300 bg-emerald-50 text-emerald-950",
+    role: "status",
+  },
+  warning: {
+    prefix: "Check",
+    classes: "border-amber-300 bg-amber-50 text-amber-950",
+    role: "status",
+  },
+  error: {
+    prefix: "Error",
+    classes: "border-red-300 bg-red-50 text-red-950",
+    role: "alert",
+  },
+  info: {
+    prefix: "Info",
+    classes: "border-teal-300 bg-teal-50 text-teal-950",
+    role: "status",
+  },
+};
+
 export function VoiceStatusBanner({
   statusMessage,
   usingCachedData = false,
@@ -30,33 +56,31 @@ export function VoiceStatusBanner({
     return null;
   }
 
+  const meta = statusMessage ? STATUS_META[statusMessage.type] : null;
+
   return (
     <div className="space-y-1.5">
       {(isOffline || usingCachedData) && (
         <div
           role="status"
-          className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-900"
+          className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950"
         >
-          {isOffline
-            ? "Offline mode — showing last saved local data."
-            : "Network slow — showing cached data."}
+          <span aria-hidden="true" className="font-bold shrink-0">!</span>
+          <span>
+            {isOffline
+              ? "Offline — showing last saved local data. New bills and payments cannot be saved until internet returns."
+              : "Network slow or unavailable — showing cached data. New saves require connection."}
+          </span>
         </div>
       )}
 
-      {statusMessage && (
+      {statusMessage && meta && (
         <div
-          role="status"
-          className={`rounded-xl border px-3 py-2 text-xs font-medium ${
-            statusMessage.type === "success"
-              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-              : statusMessage.type === "warning"
-                ? "border-amber-300 bg-amber-50 text-amber-900"
-                : statusMessage.type === "error"
-                  ? "border-red-300 bg-red-50 text-red-900"
-                  : "border-teal-200 bg-teal-50 text-teal-900"
-          }`}
+          role={meta.role}
+          className={`rounded-xl border px-3 py-2 text-xs font-medium ${meta.classes}`}
         >
-          {statusMessage.text}
+          <span className="font-bold uppercase tracking-wide mr-1.5">{meta.prefix}:</span>
+          <span>{statusMessage.text}</span>
         </div>
       )}
     </div>

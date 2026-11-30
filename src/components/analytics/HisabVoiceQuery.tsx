@@ -27,8 +27,8 @@ export function HisabVoiceQuery({ hisab, loading, onAsk }: HisabVoiceQueryProps)
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
-      <h2 className="text-xs font-bold uppercase tracking-wide text-slate-600">
-        Hisab Voice Query (Wispr Flow / Tap)
+      <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+        Ask Hisab
       </h2>
 
       <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
@@ -37,24 +37,25 @@ export function HisabVoiceQuery({ hisab, loading, onAsk }: HisabVoiceQueryProps)
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder='Ask e.g. "aaj ka hisab batao"...'
-          className="min-h-10 flex-1 rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+          aria-label="Hisab query input"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-500"
         />
         <button
           type="submit"
           disabled={loading || !query.trim()}
-          className="min-h-10 rounded-xl bg-teal-700 px-3.5 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-50"
+          className="min-h-11 shrink-0 rounded-xl bg-teal-700 px-4 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-50"
         >
           {loading ? "..." : "Ask"}
         </button>
       </form>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {QUICK_HISAB.map((phrase) => (
           <button
             key={phrase}
             type="button"
             onClick={() => onAsk(phrase)}
-            className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-900 hover:bg-teal-100"
+            className="min-h-11 rounded-xl border border-teal-200 bg-teal-50 px-3 text-xs font-medium text-teal-950 hover:bg-teal-100"
           >
             &ldquo;{phrase}&rdquo;
           </button>
@@ -66,6 +67,7 @@ export function HisabVoiceQuery({ hisab, loading, onAsk }: HisabVoiceQueryProps)
           role="status"
           className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-950"
         >
+          <span className="font-bold mr-1">Hisab:</span>
           {hisab.answerText}
         </div>
       )}

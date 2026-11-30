@@ -13,9 +13,32 @@ body {
   height: 100%;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  caret-color: var(--accent-teal);
   -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background-color: #ccfbf1;
+  color: #0f172a;
 }
 
 .safe-pb {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Consistent high-contrast keyboard focus ring across all interactive elements */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

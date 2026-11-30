@@ -1,6 +1,7 @@
 "use client";
 
 import type { AnalyticsSummaryCards } from "@/lib/analytics/summary";
+import { formatINR } from "@/lib/format/currency";
 
 interface SummaryCardsProps {
   cards: AnalyticsSummaryCards;
@@ -14,13 +15,13 @@ const CARD_DEFS: Array<{
   span?: string;
 }> = [
   { key: "todaysSales", label: "Today's Sales", tone: "text-slate-900" },
-  { key: "paidCashUpi", label: "Paid Cash / UPI", tone: "text-emerald-700" },
-  { key: "newUdhaar", label: "New Udhaar", tone: "text-amber-700" },
-  { key: "udhaarRecovered", label: "Udhaar Recovered", tone: "text-teal-700" },
+  { key: "paidCashUpi", label: "Paid Cash / UPI", tone: "text-emerald-800" },
+  { key: "newUdhaar", label: "New Udhaar", tone: "text-amber-800" },
+  { key: "udhaarRecovered", label: "Udhaar Recovered", tone: "text-teal-800" },
   {
     key: "totalPendingUdhaar",
     label: "Total Pending Udhaar",
-    tone: "text-amber-700",
+    tone: "text-amber-800",
     span: "col-span-2",
   },
 ];
@@ -39,9 +40,16 @@ export function SummaryCards({ cards, highlighted }: SummaryCardsProps) {
                 : "border-slate-200"
             }`}
           >
-            <p className="text-[11px] font-semibold text-slate-500">{def.label}</p>
-            <p className={`mt-1 font-mono text-xl font-bold ${def.tone}`}>
-              ₹{new Intl.NumberFormat("en-IN").format(cards[def.key])}
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="text-[11px] font-semibold text-slate-600">{def.label}</p>
+              {isHighlighted && (
+                <span className="rounded bg-teal-700 px-1.5 py-0.5 text-[11px] font-bold uppercase text-white">
+                  Matched
+                </span>
+              )}
+            </div>
+            <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${def.tone}`}>
+              {formatINR(cards[def.key])}
             </p>
           </div>
         );

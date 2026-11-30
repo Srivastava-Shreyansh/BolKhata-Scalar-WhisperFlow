@@ -38,6 +38,7 @@ interface CalculatorState {
   ) => void;
   editRow: (id: string, updates: { displayName?: string; quantity?: number; lineTotal?: number }) => void;
   removeRow: (id: string) => void;
+  deleteRow: (id: string) => void;
   setPendingSplit: (split: PendingSplit | null) => void;
   setRateMemory: (rates: Record<string, RememberedRate>) => void;
   setTtsEnabled: (enabled: boolean) => void;
@@ -80,8 +81,9 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
       return result;
     }
 
-    if (result.intent === "new-item" || result.intent === "correction") {
-      const nextRateMemory = { ...rateMemory };
+    // Apply any newly parsed items (supports both pure item utterances and single-breath items + settlement)
+    const nextRateMemory = { ...rateMemory };
+    if (result.items.length !== tapeRows.length || result.intent === "new-item" || result.intent === "correction") {
       for (const item of result.items) {
         if (item.status === "confirmed" && item.suggestedRateToSave) {
           const key = item.suggestedRateToSave.itemName.toLowerCase();
@@ -104,11 +106,10 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
             ? { type: "warning", text: "Amber item tap karke rate confirm karein." }
             : null,
       });
-      return result;
     }
 
     if (result.intent === "payment" && result.payment) {
-      const total = get().runningTotal;
+      const total = result.runningTotal;
       set({
         pendingSplit: {
           mode: result.payment.mode ?? "CASH",
@@ -127,7 +128,7 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
     }
 
     if (result.intent === "udhaar" && result.payment) {
-      const total = get().runningTotal;
+      const total = result.runningTotal;
       const needsName = Boolean(result.payment.needsCustomerPrompt);
       set({
         pendingSplit: {
@@ -146,7 +147,7 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
     }
 
     if (result.intent === "split" && result.payment) {
-      const total = get().runningTotal;
+      const total = result.runningTotal;
       const paid = Math.min(result.payment.paidAmount ?? 0, total);
       const credit = Math.max(0, Math.round((total - paid) * 100) / 100);
       const needsName = Boolean(result.payment.needsCustomerPrompt);
@@ -235,7 +236,6 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
         };
       }
 
-      // keep-old-rate
       const oldRate = row.alternativeUnitRate ?? row.unitRate;
       const oldTotal = Math.round(oldRate * row.quantity * 100) / 100;
       return {
@@ -288,6 +288,15 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
     const nextRows = get().tapeRows.map((row) =>
       row.id === id ? { ...row, status: "removed" as const } : row
     );
+    set({
+      tapeRows: nextRows,
+      runningTotal: recomputeTotal(nextRows),
+      uncertainFieldId: nextRows.find((r) => r.status === "amber")?.id ?? null,
+    });
+  },
+
+  deleteRow: (id) => {
+    const nextRows = get().tapeRows.filter((row) => row.id !== id);
     set({
       tapeRows: nextRows,
       runningTotal: recomputeTotal(nextRows),

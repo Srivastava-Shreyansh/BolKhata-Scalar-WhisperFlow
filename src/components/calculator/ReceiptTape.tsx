@@ -10,10 +10,10 @@ interface ReceiptTapeProps {
     choice: "line-total" | "unit-rate" | "accept-new-rate" | "keep-old-rate"
   ) => void;
   onEdit: (id: string, updates: { displayName?: string; quantity?: number; lineTotal?: number }) => void;
-  onRemove: (id: string) => void;
+  onDelete: (id: string) => void;
 }
 
-export function ReceiptTape({ rows, onResolveAmber, onEdit, onRemove }: ReceiptTapeProps) {
+export function ReceiptTape({ rows, onResolveAmber, onEdit, onDelete }: ReceiptTapeProps) {
   return (
     <div className="flex-1 min-h-40 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-14 space-y-1.5">
       {rows.length === 0 ? (
@@ -30,7 +30,7 @@ export function ReceiptTape({ rows, onResolveAmber, onEdit, onRemove }: ReceiptT
             row={row}
             onResolveAmber={onResolveAmber}
             onEdit={onEdit}
-            onRemove={onRemove}
+            onDelete={onDelete}
           />
         ))
       )}

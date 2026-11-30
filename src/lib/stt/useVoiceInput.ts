@@ -13,10 +13,14 @@ interface SpeechRecognitionInstance {
   stop: () => void;
 }
 
+const WISPR_AUTO_SUBMIT_MS = 1000;
+
 export function useVoiceInput(onTranscript: (text: string) => void) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [text, setText] = useState("");
+  const [isReadyToSpeak, setIsReadyToSpeak] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
 
@@ -27,14 +31,21 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
       webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
     };
     setSpeechSupported(Boolean(win.SpeechRecognition || win.webkitSpeechRecognition));
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
   }, []);
 
-  const focusForWisprFlow = useCallback(() => {
-    inputRef.current?.focus();
+  const clearDebounce = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
   }, []);
 
   const submitText = useCallback(
     (override?: string) => {
+      clearDebounce();
       const value = (override ?? text).trim();
       if (!value) {
         onTranscript("");
@@ -44,9 +55,46 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
       if (override === undefined) {
         setText("");
       }
+      setIsReadyToSpeak(false);
     },
-    [onTranscript, text]
+    [clearDebounce, onTranscript, text]
   );
+
+  const handleTextChange = useCallback(
+    (nextVal: string) => {
+      setText(nextVal);
+      clearDebounce();
+
+      // Auto-submit when Wispr Flow finishes inserting a phrase while dictation mode is armed
+      if (isReadyToSpeak && nextVal.trim().length > 0) {
+        debounceTimerRef.current = setTimeout(() => {
+          onTranscript(nextVal.trim());
+          setText("");
+          setIsReadyToSpeak(false);
+        }, WISPR_AUTO_SUBMIT_MS);
+      }
+    },
+    [clearDebounce, isReadyToSpeak, onTranscript]
+  );
+
+  const toggleWisprMode = useCallback(() => {
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+
+    if (isReadyToSpeak) {
+      clearDebounce();
+      setIsReadyToSpeak(false);
+      setText("");
+      inputRef.current?.blur();
+      return;
+    }
+
+    setIsReadyToSpeak(true);
+    inputRef.current?.focus();
+  }, [clearDebounce, isListening, isReadyToSpeak]);
 
   const toggleBrowserMic = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -57,7 +105,7 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
     const SpeechCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
 
     if (!SpeechCtor) {
-      focusForWisprFlow();
+      toggleWisprMode();
       return;
     }
 
@@ -84,15 +132,16 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
     recognitionRef.current = recognition;
     setIsListening(true);
     recognition.start();
-  }, [focusForWisprFlow, isListening, onTranscript]);
+  }, [isListening, onTranscript, toggleWisprMode]);
 
   return {
     inputRef,
     text,
-    setText,
+    setText: handleTextChange,
+    isReadyToSpeak,
     isListening,
     speechSupported,
-    focusForWisprFlow,
+    toggleWisprMode,
     toggleBrowserMic,
     submitText,
   };

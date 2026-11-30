@@ -47,7 +47,11 @@ export default function RegisterPage() {
 
       <form onSubmit={handleSubmit} className="space-y-3">
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div
+            role="alert"
+            className="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
+          >
+            <span className="font-bold">Error: </span>
             {error}
           </div>
         )}
@@ -111,7 +115,10 @@ export default function RegisterPage() {
 
       <p className="mt-5 text-center text-sm text-slate-600">
         Already registered?{" "}
-        <Link href="/login" className="font-semibold text-teal-700 hover:underline">
+        <Link
+          href="/login"
+          className="inline-flex min-h-11 items-center font-semibold text-teal-800 hover:underline"
+        >
           Back to Sign In
         </Link>
       </p>

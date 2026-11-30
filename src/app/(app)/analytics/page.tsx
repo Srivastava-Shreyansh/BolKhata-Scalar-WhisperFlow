@@ -6,6 +6,7 @@ import type {
   HisabAnswer,
   TrendPoint,
 } from "@/lib/analytics/summary";
+import type { StatusMessage } from "@/lib/state/calculatorStore";
 import { SummaryCards } from "@/components/analytics/SummaryCards";
 import { TrendChart } from "@/components/analytics/TrendChart";
 import { HisabVoiceQuery } from "@/components/analytics/HisabVoiceQuery";
@@ -38,12 +39,14 @@ export default function AnalyticsPage() {
     hisab: null,
   });
   const [usingCache, setUsingCache] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<StatusMessage | null>(null);
   const [loading, setLoading] = useState(true);
   const [asking, setAsking] = useState(false);
 
   const loadAnalytics = useCallback(
     async (query?: string) => {
       if (query) setAsking(true);
+      setStatusMessage(null);
       try {
         const url = query
           ? `/api/analytics?query=${encodeURIComponent(query)}`
@@ -62,6 +65,17 @@ export default function AnalyticsPage() {
         if (cached) {
           setData(cached);
           setUsingCache(true);
+          if (query) {
+            setStatusMessage({
+              type: "warning",
+              text: "Offline — live hisab query requires internet; showing cached summary.",
+            });
+          }
+        } else {
+          setStatusMessage({
+            type: "error",
+            text: "Could not load analytics. Check your internet connection.",
+          });
         }
       } finally {
         setLoading(false);
@@ -77,7 +91,7 @@ export default function AnalyticsPage() {
 
   return (
     <section className="flex-1 p-3 bg-slate-100/70 space-y-3">
-      <VoiceStatusBanner usingCachedData={usingCache} />
+      <VoiceStatusBanner usingCachedData={usingCache} statusMessage={statusMessage} />
 
       <HisabVoiceQuery
         hisab={data.hisab}
@@ -86,7 +100,7 @@ export default function AnalyticsPage() {
       />
 
       {loading ? (
-        <p className="py-8 text-center text-sm text-slate-500">Loading Analytics...</p>
+        <p className="py-8 text-center text-sm text-slate-600">Loading Analytics...</p>
       ) : (
         <>
           <SummaryCards

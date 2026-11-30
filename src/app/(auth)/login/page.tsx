@@ -70,23 +70,24 @@ export default function LoginPage() {
         type="button"
         onClick={handleDemoLogin}
         disabled={loading !== null}
-        className="w-full min-h-12 rounded-xl bg-amber-500 px-4 py-3 text-base font-bold text-slate-950 shadow-sm hover:bg-amber-400 active:scale-[0.99] transition disabled:opacity-60"
+        className="w-full min-h-12 rounded-xl bg-amber-500 px-4 py-3 text-base font-bold text-slate-950 shadow-sm hover:bg-amber-400 motion-safe:active:scale-[0.99] transition disabled:opacity-60"
       >
         {loading === "demo" ? "Opening Demo Shop..." : "Continue as Demo Shop"}
       </button>
-      <p className="mt-1.5 text-center text-xs text-slate-500">
-        Zero typing — instant access with seeded shop data
-      </p>
 
       <div className="my-5 flex items-center gap-3">
         <div className="h-px flex-1 bg-slate-200" />
-        <span className="text-xs font-medium text-slate-400">OR SIGN IN</span>
+        <span className="text-xs font-medium text-slate-500">OR SIGN IN</span>
         <div className="h-px flex-1 bg-slate-200" />
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div
+            role="alert"
+            className="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
+          >
+            <span className="font-bold">Error: </span>
             {error}
           </div>
         )}
@@ -134,7 +135,10 @@ export default function LoginPage() {
 
       <p className="mt-5 text-center text-sm text-slate-600">
         New kirana store?{" "}
-        <Link href="/register" className="font-semibold text-teal-700 hover:underline">
+        <Link
+          href="/register"
+          className="inline-flex min-h-11 items-center font-semibold text-teal-800 hover:underline"
+        >
           Create a new shop
         </Link>
       </p>

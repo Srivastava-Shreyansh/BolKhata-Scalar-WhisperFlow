@@ -1,4 +1,4 @@
-const CACHE_NAME = "bolkhata-shell-v1";
+const CACHE_NAME = "bolkhata-shell-v4";
 const APP_SHELL_URLS = ["/manifest.webmanifest", "/icons/icon-192.svg", "/icons/icon-512.svg"];
 
 self.addEventListener("install", (event) => {

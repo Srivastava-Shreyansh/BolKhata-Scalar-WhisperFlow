@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { formatINR } from "@/lib/format/currency";
 
 interface RepaymentFormProps {
   customerId: string;
@@ -21,7 +22,7 @@ export function RepaymentForm({
 
   async function submitAmount(val: number) {
     if (!Number.isFinite(val) || val <= 0) {
-      setError("Enter a valid repayment amount.");
+      setError("Enter a valid repayment amount greater than ₹0.");
       return;
     }
 
@@ -41,7 +42,7 @@ export function RepaymentForm({
       setAmount("");
       onSuccess(data.customer.balance, val);
     } catch {
-      setError("Network error while saving repayment.");
+      setError("Not saved — internet connection required to record repayment.");
     } finally {
       setSubmitting(false);
     }
@@ -56,8 +57,8 @@ export function RepaymentForm({
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
-      <div className="flex items-center justify-between">
-        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
           Record Jama / Repayment
         </h3>
         {currentBalance > 0 && (
@@ -65,24 +66,24 @@ export function RepaymentForm({
             type="button"
             disabled={submitting}
             onClick={() => void submitAmount(currentBalance)}
-            className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+            className="min-h-11 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-800 hover:bg-emerald-100 tabular-nums disabled:opacity-50"
           >
-            Clear Full ₹{currentBalance}
+            Clear Full {formatINR(currentBalance)}
           </button>
         )}
       </div>
 
       {quickChips.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {quickChips.map((chip) => (
             <button
               key={chip}
               type="button"
               disabled={submitting}
               onClick={() => void submitAmount(chip)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+              className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 tabular-nums disabled:opacity-50"
             >
-              + ₹{chip}
+              + {formatINR(chip)}
             </button>
           ))}
         </div>
@@ -96,18 +97,27 @@ export function RepaymentForm({
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           placeholder={`${customerName} ne kitna jama kiya?`}
-          className="min-h-10 flex-1 rounded-xl border border-slate-300 px-3 text-sm font-mono focus:border-teal-600 focus:outline-none"
+          aria-label={`Repayment amount from ${customerName} in rupees`}
+          className="min-h-12 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-mono tabular-nums text-slate-900 placeholder:text-slate-500"
         />
         <button
           type="submit"
           disabled={submitting || !amount}
-          className="min-h-10 rounded-xl bg-teal-700 px-4 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-50"
+          className="min-h-12 shrink-0 rounded-xl bg-teal-700 px-4 text-xs font-bold text-white hover:bg-teal-800 motion-safe:active:scale-95 disabled:opacity-50"
         >
           {submitting ? "Saving..." : "Jama"}
         </button>
       </form>
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
+        >
+          <span className="font-bold">Error: </span>
+          {error}
+        </p>
+      )}
     </div>
   );
 }

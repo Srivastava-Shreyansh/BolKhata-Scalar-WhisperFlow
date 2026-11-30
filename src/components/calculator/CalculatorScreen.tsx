@@ -7,6 +7,7 @@ import { useVoiceInput } from "@/lib/stt/useVoiceInput";
 import { speakConfirmation } from "@/lib/tts/speak";
 import { CACHE_KEYS, readCache, writeCache } from "@/lib/state/indexedDbCache";
 import { VoiceStatusBanner } from "@/components/shared/VoiceStatusBanner";
+import { formatINR } from "@/lib/format/currency";
 import type { ParsedLineItem, RememberedRate } from "@/types/parser";
 import { TotalDisplay } from "./TotalDisplay";
 import { ReceiptTape } from "./ReceiptTape";
@@ -114,13 +115,16 @@ export function CalculatorScreen() {
         }
         const balText =
           typeof data.customerBalance === "number"
-            ? `, naya balance ${new Intl.NumberFormat("en-IN").format(data.customerBalance)}`
+            ? `, naya balance ${formatINR(data.customerBalance)}`
             : "";
-        const msg = `${amount} rupaye ${customerName} ke khate mein jama ho gaye${balText}.`;
+        const msg = `${formatINR(amount)} ${customerName} ke khate mein jama ho gaye${balText}.`;
         setStatusMessage({ type: "success", text: msg });
         speakConfirmation(msg, ttsEnabled);
       } catch {
-        setStatusMessage({ type: "error", text: "Network error while saving repayment." });
+        setStatusMessage({
+          type: "error",
+          text: "Not saved — internet connection required to save repayments.",
+        });
       } finally {
         setSaving(false);
       }
@@ -169,6 +173,13 @@ export function CalculatorScreen() {
     customerName: string;
   }) {
     if (saving || activeRows.length === 0) return;
+    if (amberCount > 0) {
+      setStatusMessage({
+        type: "warning",
+        text: `Pehle ${amberCount} amber ${amberCount === 1 ? "item" : "items"} ka rate confirm karein.`,
+      });
+      return;
+    }
     if (split.creditAmount > 0 && !split.customerName.trim()) {
       setStatusMessage({ type: "warning", text: "Kis customer ke udhaar mein daalna hai?" });
       return;
@@ -213,19 +224,22 @@ export function CalculatorScreen() {
 
       const balText =
         typeof data.customerBalance === "number"
-          ? `, naya balance ${new Intl.NumberFormat("en-IN").format(data.customerBalance)}`
+          ? `, naya balance ${formatINR(data.customerBalance)}`
           : "";
       const msg =
         split.creditAmount > 0
-          ? `${split.creditAmount} rupaye ${split.customerName} ke udhaar mein save ho gaye${balText}.`
-          : `${split.paidAmount} rupaye ${split.mode} mein save ho gaye.`;
+          ? `${formatINR(split.creditAmount)} ${split.customerName} ke udhaar mein save ho gaye${balText}.`
+          : `${formatINR(split.paidAmount)} ${split.mode} mein save ho gaye.`;
 
       resetTape();
       void writeCache(CACHE_KEYS.TAPE, { tapeRows: [], runningTotal: 0 });
       setStatusMessage({ type: "success", text: msg });
       speakConfirmation(msg, ttsEnabled);
     } catch {
-      setStatusMessage({ type: "error", text: "Network error. Please try again." });
+      setStatusMessage({
+        type: "error",
+        text: "Not saved — internet connection required to save bills. Please try again.",
+      });
     } finally {
       setSaving(false);
     }
@@ -241,19 +255,15 @@ export function CalculatorScreen() {
     if (lastActive) removeRow(lastActive.id);
   }
 
-  function handleMarkPaid() {
-    if (runningTotal <= 0) return;
-    setPendingSplit({
-      mode: "CASH",
-      paidAmount: runningTotal,
-      creditAmount: 0,
-      customerName: "",
-      needsCustomerPrompt: false,
-    });
-  }
-
   function handleMarkUdhaar() {
     if (runningTotal <= 0) return;
+    if (amberCount > 0) {
+      setStatusMessage({
+        type: "warning",
+        text: `Pehle ${amberCount} amber ${amberCount === 1 ? "item" : "items"} ka rate confirm karein.`,
+      });
+      return;
+    }
     setPendingSplit({
       mode: "CASH",
       paidAmount: 0,
@@ -280,9 +290,10 @@ export function CalculatorScreen() {
         onRemove={removeRow}
       />
 
-      {pendingSplit && (
+      {pendingSplit ? (
         <ConfirmChip
           split={pendingSplit}
+          saving={saving}
           onUpdateCustomer={(name) =>
             setPendingSplit({
               ...pendingSplit,
@@ -292,6 +303,21 @@ export function CalculatorScreen() {
           }
           onSave={handleSaveSplit}
           onCancel={() => setPendingSplit(null)}
+        />
+      ) : (
+        <QuickActions
+          hasItems={activeRows.length > 0}
+          saving={saving}
+          onPaid={() =>
+            void persistSale({
+              mode: "CASH",
+              paidAmount: runningTotal,
+              creditAmount: 0,
+              customerName: "",
+            })
+          }
+          onUdhaar={handleMarkUdhaar}
+          onUndo={handleEditLast}
         />
       )}
 
@@ -304,24 +330,6 @@ export function CalculatorScreen() {
         onMicTap={voice.focusForWisprFlow}
         onBrowserMicToggle={voice.toggleBrowserMic}
         onSubmit={() => voice.submitText()}
-      />
-
-      <QuickActions
-        hasItems={activeRows.length > 0 && !saving}
-        onConfirm={
-          pendingSplit
-            ? handleSaveSplit
-            : () =>
-                void persistSale({
-                  mode: "CASH",
-                  paidAmount: runningTotal,
-                  creditAmount: 0,
-                  customerName: "",
-                })
-        }
-        onEditLast={handleEditLast}
-        onMarkPaid={handleMarkPaid}
-        onMarkUdhaar={handleMarkUdhaar}
       />
 
       <SampleCommandsDrawer onSelectPhrase={(phrase) => handleTranscript(phrase)} />

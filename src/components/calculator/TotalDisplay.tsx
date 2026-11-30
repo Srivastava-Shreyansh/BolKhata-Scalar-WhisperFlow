@@ -1,5 +1,7 @@
 "use client";
 
+import { formatNumberIN } from "@/lib/format/currency";
+
 interface TotalDisplayProps {
   total: number;
   activeCount: number;
@@ -7,29 +9,33 @@ interface TotalDisplayProps {
 }
 
 export function TotalDisplay({ total, activeCount, amberCount }: TotalDisplayProps) {
-  const formatted = new Intl.NumberFormat("en-IN", {
-    maximumFractionDigits: 2,
-  }).format(total);
+  const formatted = formatNumberIN(total);
 
   return (
-    <div className="rounded-2xl bg-slate-950 px-4 py-3.5 text-white shadow-inner border border-slate-800">
-      <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
-        <span>COUNTER TOTAL</span>
+    <div className="flex justify-between rounded-2xl border border-slate-800 bg-slate-950 px-4 py-3.5 text-white shadow-inner">
+      <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-300">
+        <span className="tracking-wide uppercase">Counter Total &nbsp;
+          (<span className="tabular-nums">
+            {activeCount} {activeCount === 1 ? "item" : "items"}
+          </span>)
+        </span>
         <div className="flex items-center gap-2">
-          <span>{activeCount} {activeCount === 1 ? "item" : "items"}</span>
           {amberCount > 0 && (
-            <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-amber-300 font-semibold">
-              {amberCount} review
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+              <span aria-hidden="true">!</span>
+              <span className="tabular-nums">{amberCount} review</span>
             </span>
           )}
         </div>
       </div>
-      <div className="mt-1 flex items-baseline justify-end gap-1 font-mono">
-        <span className="text-2xl text-emerald-500">₹</span>
-        <span className="text-4xl font-bold tracking-tight text-emerald-400" data-testid="lcd-total">
-          {formatted}
+        <span
+          className="text-4xl font-bold tracking-tight text-emerald-300"
+          data-testid="lcd-total">
+        <span className="text-3xl text-emerald-400" aria-hidden="true">
+          ₹ 
         </span>
-      </div>
+           {formatted}
+        </span>
     </div>
   );
 }

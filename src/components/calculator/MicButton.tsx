@@ -31,18 +31,20 @@ export function MicButton({
   return (
     <div className="space-y-2.5">
       {/* Dominant center push-to-talk / Wispr Flow focus button */}
-      <div className="flex items-center justify-center">
+      <div className="flex flex-col items-center justify-center gap-1.5">
         <button
           type="button"
           onClick={onMicTap}
-          className={`relative flex h-20 w-20 items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
+          aria-pressed={isListening}
+          className={`relative flex h-20 w-20 items-center justify-center rounded-full shadow-lg transition motion-safe:active:scale-95 ${
             isListening
-              ? "bg-amber-500 text-slate-950 ring-4 ring-amber-300 animate-pulse"
+              ? "bg-amber-500 text-slate-950 ring-4 ring-amber-300 motion-safe:animate-pulse"
               : "bg-teal-700 text-white hover:bg-teal-800 ring-4 ring-teal-100"
           }`}
           aria-label="Dictate with Wispr Flow or Mic"
         >
           <svg
+            aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -54,6 +56,11 @@ export function MicButton({
             <path d="M12 17v5M8 22h8" strokeLinecap="round" />
           </svg>
         </button>
+        {isListening && (
+          <p className="text-xs font-semibold text-amber-900" aria-live="polite">
+            Listening... speak now
+          </p>
+        )}
       </div>
 
       {/* Wispr Flow / Text Dictation Input Bar */}
@@ -65,17 +72,18 @@ export function MicButton({
           onChange={(e) => onTextChange(e.target.value)}
           placeholder="Wispr Flow se bolein ya type karein..."
           aria-label="Voice or Wispr Flow transcript input"
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500"
         />
         {speechSupported && (
           <button
             type="button"
             onClick={onBrowserMicToggle}
+            aria-pressed={isListening}
             title="Browser Mic Fallback"
-            className={`min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition ${
+            className={`min-h-11 shrink-0 rounded-xl border px-3 text-xs font-semibold transition ${
               isListening
-                ? "border-amber-400 bg-amber-100 text-amber-900"
-                : "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                ? "border-amber-500 bg-amber-100 text-amber-950"
+                : "border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100"
             }`}
           >
             {isListening ? "Stop" : "WebMic"}
@@ -83,7 +91,7 @@ export function MicButton({
         )}
         <button
           type="submit"
-          className="min-h-11 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 active:scale-95"
+          className="min-h-11 shrink-0 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 motion-safe:active:scale-95"
         >
           Add
         </button>

@@ -5,7 +5,7 @@ import type {
 } from "@/types/parser";
 import { resolveNumberSequences } from "./numberWords";
 import { normalizeUnit } from "./unitWords";
-import { lookupKiranaItem } from "./itemDictionary";
+import { isKnownKiranaAlias, lookupKiranaItem } from "./itemDictionary";
 import { resolveRateDisambiguation } from "./rateMemory";
 import { classifyNonItemIntent } from "./intentResolver";
 
@@ -58,6 +58,10 @@ interface ExtractedItemSegment {
   hasExplicitRateWord: boolean;
 }
 
+/**
+ * Order-agnostic segment extractor: handles "2 kilo chini 90", "chini 2 kilo 90",
+ * and "90 ka 2 kilo chini".
+ */
 function extractItemFromSegment(segment: string): ExtractedItemSegment | null {
   const rawTokens = segment
     .replace(/[₹]/g, " ")
@@ -76,20 +80,41 @@ function extractItemFromSegment(segment: string): ExtractedItemSegment | null {
   let spokenNumber: number | null = null;
   let hasExplicitRateWord = false;
   const itemWords: string[] = [];
+  const consumedIndices = new Set<number>();
+
+  // Pass 1: Bind explicit (number + unit) pairs anywhere in the clause as quantity + unit
+  for (let i = 0; i < seq.length - 1; i++) {
+    const tok = seq[i];
+    const nextTok = seq[i + 1];
+    if (typeof tok === "number" && typeof nextTok === "string") {
+      const normalized = normalizeUnit(nextTok);
+      if (normalized && quantity === null) {
+        quantity = tok;
+        unit = normalized;
+        consumedIndices.add(i);
+        consumedIndices.add(i + 1);
+      }
+    }
+  }
+
+  // Pass 2: Extract remaining numbers (price / qty fallback), rate cues, and item words
+  const looseNumbers: Array<{ val: number; idx: number; hasRateCue: boolean }> = [];
 
   for (let i = 0; i < seq.length; i++) {
+    if (consumedIndices.has(i)) continue;
     const tok = seq[i];
 
     if (typeof tok === "number") {
-      const nextTok = i + 1 < seq.length ? seq[i + 1] : null;
-      const nextIsUnit = typeof nextTok === "string" && normalizeUnit(nextTok) !== null;
-
-      if (quantity === null && (nextIsUnit || itemWords.length === 0)) {
-        // Leading number before item/unit is quantity, UNLESS it's the only number after itemWords
-        quantity = tok;
-      } else {
-        spokenNumber = tok;
-      }
+      const prev = i > 0 ? seq[i - 1] : null;
+      const next = i + 1 < seq.length ? seq[i + 1] : null;
+      const nextLower = typeof next === "string" ? next.toLowerCase() : "";
+      const prevLower = typeof prev === "string" ? prev.toLowerCase() : "";
+      const cued =
+        RATE_CUE_WORDS.has(nextLower) ||
+        RATE_CUE_WORDS.has(prevLower) ||
+        (normalizeUnit(nextLower) !== null && itemWords.length > 0);
+      if (cued) hasExplicitRateWord = true;
+      looseNumbers.push({ val: tok, idx: i, hasRateCue: cued });
       continue;
     }
 
@@ -97,10 +122,6 @@ function extractItemFromSegment(segment: string): ExtractedItemSegment | null {
     const normalizedUnit = normalizeUnit(lower);
     if (normalizedUnit) {
       if (unit === null) unit = normalizedUnit;
-      // "rupaye kilo" after a number indicates explicit rate
-      if (i > 0 && typeof seq[i - 1] === "number" && itemWords.length > 0) {
-        hasExplicitRateWord = true;
-      }
       continue;
     }
 
@@ -116,13 +137,26 @@ function extractItemFromSegment(segment: string): ExtractedItemSegment | null {
     itemWords.push(lower);
   }
 
-  // Handle "<item> <price>" where quantity was omitted -> quantity=1, spokenNumber=price
+  if (looseNumbers.length === 1) {
+    // Single loose number alongside itemWords is price (unless qty wasn't set and price is cued)
+    spokenNumber = looseNumbers[0].val;
+  } else if (looseNumbers.length >= 2) {
+    const cued = looseNumbers.find((n) => n.hasRateCue);
+    if (cued) {
+      spokenNumber = cued.val;
+      const other = looseNumbers.find((n) => n !== cued);
+      if (quantity === null && other) quantity = other.val;
+    } else {
+      if (quantity === null) quantity = looseNumbers[0].val;
+      spokenNumber = looseNumbers[looseNumbers.length - 1].val;
+    }
+  }
+
   if (itemWords.length === 0 && spokenNumber === null && quantity === null) {
     return null;
   }
 
   if (itemWords.length === 0) {
-    // Pure correction like "nahi 15 kar do"
     const onlyNum = spokenNumber ?? quantity;
     if (onlyNum === null) return null;
     return {
@@ -135,8 +169,6 @@ function extractItemFromSegment(segment: string): ExtractedItemSegment | null {
     };
   }
 
-  // If a single number appeared BEFORE itemWords without a unit, e.g. "2 chini" with no price
-  // vs "chini 20" (number after itemWords -> price!)
   const resolvedQty = quantity ?? 1;
   const itemMeta = lookupKiranaItem(itemWords.join(" "));
 
@@ -150,11 +182,77 @@ function extractItemFromSegment(segment: string): ExtractedItemSegment | null {
   };
 }
 
+/**
+ * Splits comma-less run-on utterances (e.g. "2 kilo chini 90 1 tel 145 namak 20")
+ * into individual item clauses by detecting completed (item + price) tuples.
+ */
+function splitRunOnClause(clause: string): string[] {
+  const rawTokens = clause.trim().split(/\s+/).filter(Boolean);
+  if (rawTokens.length <= 3) return [clause];
+
+  const seq = resolveNumberSequences(rawTokens);
+  const subClauses: string[] = [];
+  let current: string[] = [];
+  let seenItemWord = false;
+  let seenPriceAfterItem = false;
+
+  for (let i = 0; i < rawTokens.length; i++) {
+    const tok = seq[i];
+    const raw = rawTokens[i];
+    const lower = typeof tok === "string" ? tok.toLowerCase() : "";
+
+    const isUnit = typeof tok === "string" && normalizeUnit(lower) !== null;
+    const isRateCue = typeof tok === "string" && RATE_CUE_WORDS.has(lower);
+    const isFiller = typeof tok === "string" && FILLER_WORDS.has(lower);
+    const isCorrectionStart = CORRECTION_PREFIX_RE.test(raw);
+
+    if (
+      seenItemWord &&
+      seenPriceAfterItem &&
+      (typeof tok === "number" || isCorrectionStart || isKnownKiranaAlias(lower))
+    ) {
+      subClauses.push(current.join(" "));
+      current = [raw];
+      seenItemWord = typeof tok === "string" && !isUnit && !isRateCue && !isFiller && !isCorrectionStart;
+      seenPriceAfterItem = false;
+      continue;
+    }
+
+    current.push(raw);
+
+    if (typeof tok === "string" && !isUnit && !isRateCue && !isFiller && !isCorrectionStart) {
+      seenItemWord = true;
+    } else if (typeof tok === "number" && seenItemWord) {
+      const nextTok = i + 1 < seq.length ? seq[i + 1] : null;
+      const nextIsUnit = typeof nextTok === "string" && normalizeUnit(nextTok.toLowerCase()) !== null;
+      if (!nextIsUnit) {
+        seenPriceAfterItem = true;
+      }
+    }
+  }
+
+  if (current.length > 0) {
+    subClauses.push(current.join(" "));
+  }
+
+  return subClauses;
+}
+
 function splitIntoClauses(transcript: string): string[] {
-  return transcript
+  const rough = transcript
     .split(/[,;\n]+|\s+\baur\b\s+/i)
     .map((s) => s.trim())
     .filter(Boolean);
+
+  const result: string[] = [];
+  for (const clause of rough) {
+    if (classifyNonItemIntent(clause)) {
+      result.push(clause);
+    } else {
+      result.push(...splitRunOnClause(clause));
+    }
+  }
+  return result;
 }
 
 export interface ParseOptions {
@@ -185,29 +283,51 @@ export function parseTranscript(
     };
   }
 
-  // Check if entire utterance is a non-item command (payment, udhaar, split, repayment, hisab)
-  const nonItem = classifyNonItemIntent(rawTranscript);
-  if (nonItem) {
-    return {
-      rawTranscript,
-      intent: nonItem.intent,
-      items: workingItems,
-      runningTotal: computeRunningTotal(workingItems),
-      uncertainFieldIds: workingItems.filter((i) => i.status === "amber").map((i) => i.id),
-      payment: nonItem.payment,
-      repayment: nonItem.repayment,
-      hisabQuery: nonItem.hisabQuery,
-    };
+  const rawClauses = rawTranscript
+    .split(/[,;\n]+|\s+\baur\b\s+/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  // Check if utterance is purely a non-item command (single clause)
+  if (rawClauses.length <= 1) {
+    const nonItem = classifyNonItemIntent(rawTranscript);
+    if (nonItem) {
+      return {
+        rawTranscript,
+        intent: nonItem.intent,
+        items: workingItems,
+        runningTotal: computeRunningTotal(workingItems),
+        uncertainFieldIds: workingItems.filter((i) => i.status === "amber").map((i) => i.id),
+        payment: nonItem.payment,
+        repayment: nonItem.repayment,
+        hisabQuery: nonItem.hisabQuery,
+      };
+    }
   }
 
-  const clauses = splitIntoClauses(rawTranscript);
+  // Support single-breath "items..., settlement" (e.g. "2 kilo chini 90, Ramesh ke udhaar mein")
+  let trailingSettlement = null;
+  const itemClausesSource: string[] = [];
+
+  for (let i = 0; i < rawClauses.length; i++) {
+    const clause = rawClauses[i];
+    const classified = classifyNonItemIntent(clause);
+    if (classified && i >= rawClauses.length - 2) {
+      // Combine remaining clauses for split like "100 cash diya, baaki Sharma ji ke udhaar mein"
+      const combinedTail = rawClauses.slice(i).join(", ");
+      trailingSettlement = classifyNonItemIntent(combinedTail) ?? classified;
+      break;
+    }
+    itemClausesSource.push(clause);
+  }
+
+  const clauses = itemClausesSource.flatMap((c) => splitRunOnClause(c));
   let matchedAnyItemAction = false;
   let hadCorrection = false;
 
   for (let idx = 0; idx < clauses.length; idx++) {
     const clause = clauses[idx];
 
-    // Removal phrase: "hata do", "cancel", "namak hata do", "galat ho gaya"
     if (REMOVAL_RE.test(clause)) {
       const cleanedTarget = clause.replace(REMOVAL_RE, "").trim().toLowerCase();
       const targetLookup = cleanedTarget ? lookupKiranaItem(cleanedTarget).canonical : "";
@@ -283,7 +403,6 @@ export function parseTranscript(
     }
 
     if (!extracted.itemName) continue;
-    // Require either a spoken number OR a remembered rate to treat as an item entry
     const hasMemory = Boolean(rateMemory[extracted.itemName.toLowerCase()]);
     if (extracted.spokenNumber === null && !hasMemory) continue;
 
@@ -315,6 +434,19 @@ export function parseTranscript(
       rawSegment: clause,
     });
     matchedAnyItemAction = true;
+  }
+
+  if (trailingSettlement) {
+    return {
+      rawTranscript,
+      intent: trailingSettlement.intent,
+      items: workingItems,
+      runningTotal: computeRunningTotal(workingItems),
+      uncertainFieldIds: workingItems.filter((i) => i.status === "amber").map((i) => i.id),
+      payment: trailingSettlement.payment,
+      repayment: trailingSettlement.repayment,
+      hisabQuery: trailingSettlement.hisabQuery,
+    };
   }
 
   if (!matchedAnyItemAction) {

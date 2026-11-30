@@ -31,6 +31,7 @@ export function CalculatorScreen() {
     resolveAmberRow,
     editRow,
     removeRow,
+    deleteRow,
     setPendingSplit,
     setRateMemory,
     setStatusMessage,
@@ -287,7 +288,7 @@ export function CalculatorScreen() {
         rows={tapeRows}
         onResolveAmber={resolveAmberRow}
         onEdit={editRow}
-        onRemove={removeRow}
+        onDelete={deleteRow}
       />
 
       {pendingSplit ? (
@@ -325,9 +326,10 @@ export function CalculatorScreen() {
         inputRef={voice.inputRef}
         text={voice.text}
         onTextChange={voice.setText}
+        isReadyToSpeak={voice.isReadyToSpeak}
         isListening={voice.isListening}
         speechSupported={voice.speechSupported}
-        onMicTap={voice.focusForWisprFlow}
+        onMicTap={voice.toggleWisprMode}
         onBrowserMicToggle={voice.toggleBrowserMic}
         onSubmit={() => voice.submitText()}
       />

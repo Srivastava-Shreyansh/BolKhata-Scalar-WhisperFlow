@@ -11,10 +11,10 @@ interface ReceiptTapeRowProps {
     choice: "line-total" | "unit-rate" | "accept-new-rate" | "keep-old-rate"
   ) => void;
   onEdit: (id: string, updates: { displayName?: string; quantity?: number; lineTotal?: number }) => void;
-  onRemove: (id: string) => void;
+  onDelete: (id: string) => void;
 }
 
-export function ReceiptTapeRow({ row, onResolveAmber, onEdit, onRemove }: ReceiptTapeRowProps) {
+export function ReceiptTapeRow({ row, onResolveAmber, onEdit, onDelete }: ReceiptTapeRowProps) {
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(row.displayName);
   const [draftTotal, setDraftTotal] = useState(String(row.lineTotal));
@@ -109,6 +109,17 @@ export function ReceiptTapeRow({ row, onResolveAmber, onEdit, onRemove }: Receip
               {editing ? "Close" : "Edit"}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => onDelete(row.id)}
+            aria-label={`Remove ${row.displayName}`}
+            title="Remove item"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} className="h-3.5 w-3.5">
+              <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -180,7 +191,7 @@ export function ReceiptTapeRow({ row, onResolveAmber, onEdit, onRemove }: Receip
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={() => onRemove(row.id)}
+              onClick={() => onDelete(row.id)}
               className="min-h-11 rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-800 hover:bg-red-100"
             >
               Delete

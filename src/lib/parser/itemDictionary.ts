@@ -45,6 +45,26 @@ for (const item of KIRANA_ITEMS) {
   }
 }
 
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = temp;
+    }
+  }
+  return dp[n];
+}
+
+export function isKnownKiranaAlias(rawName: string): boolean {
+  return ALIAS_LOOKUP.has(rawName.trim().toLowerCase());
+}
+
 export function lookupKiranaItem(rawName: string): {
   canonical: string;
   displayName: string;
@@ -60,7 +80,30 @@ export function lookupKiranaItem(rawName: string): {
     };
   }
 
-  // Title-case unknown items so shopkeepers can log any product naturally
+  // Fuzzy phonetic tolerance for rushed Wispr Flow transcriptions (e.g. cheenee -> chini, namuk -> namak)
+  if (cleaned.length >= 4) {
+    const maxDist = cleaned.length >= 6 ? 2 : 1;
+    let bestDef: KiranaItemDef | null = null;
+    let bestDist = maxDist + 1;
+
+    for (const [alias, def] of ALIAS_LOOKUP.entries()) {
+      if (Math.abs(alias.length - cleaned.length) > maxDist) continue;
+      const dist = levenshtein(cleaned, alias);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestDef = def;
+      }
+    }
+
+    if (bestDef) {
+      return {
+        canonical: bestDef.canonical,
+        displayName: bestDef.displayName,
+        defaultUnit: bestDef.defaultUnit,
+      };
+    }
+  }
+
   const displayName = cleaned
     .split(/\s+/)
     .filter(Boolean)

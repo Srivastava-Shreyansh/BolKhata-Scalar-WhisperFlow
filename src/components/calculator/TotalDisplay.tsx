@@ -12,7 +12,7 @@ export function TotalDisplay({ total, activeCount, amberCount }: TotalDisplayPro
   const formatted = formatNumberIN(total);
 
   return (
-    <div className="flex justify-between rounded-2xl border border-slate-800 bg-slate-950 px-4 py-3.5 text-white shadow-inner">
+    <div className="flex justify-between rounded-2xl border border-slate-800 bg-slate-900  px-4 py-3.5 text-white shadow-inner">
       <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-300">
         <span className="tracking-wide uppercase">Counter Total &nbsp;
           (<span className="tabular-nums">

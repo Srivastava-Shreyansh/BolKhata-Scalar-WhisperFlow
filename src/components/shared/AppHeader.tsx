@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { BolKhataLogo } from "./BolKhataLogo";
 import { SettingsModal } from "./SettingsModal";
 
 interface AppHeaderProps {
@@ -35,7 +36,7 @@ export function AppHeader({ shopName, isDemoSeed }: AppHeaderProps) {
             aria-hidden="true"
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-xs font-bold text-white"
           >
-            BK
+            <BolKhataLogo className="h-7 w-7" />
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-slate-900">{shopName}</p>

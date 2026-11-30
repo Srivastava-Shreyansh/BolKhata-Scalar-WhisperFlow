@@ -1,8 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
-  <rect width="192" height="192" rx="40" fill="#0f766e" />
-  <rect x="34" y="28" width="124" height="44" rx="10" fill="#0f172a" />
-  <text x="144" y="58" text-anchor="end" font-family="monospace" font-size="24" font-weight="700" fill="#34d399">₹0</text>
-  <circle cx="96" cy="122" r="34" fill="#f59e0b" />
-  <rect x="86" y="102" width="20" height="28" rx="10" fill="#0f172a" />
-  <path d="M76 122a20 20 0 0 0 40 0M96 142v10" stroke="#0f172a" stroke-width="5" stroke-linecap="round" fill="none" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" fill="none">
+  <rect width="192" height="192" rx="44" fill="#0f766e" />
+  <path
+    d="M36 54a18 18 0 0 1 18-18h84a18 18 0 0 1 18 18v66a18 18 0 0 1-18 18H76.5L45 162.6c-3.9 3-9 .3-9-4.5V54Z"
+    fill="#ffffff"
+  />
+  <rect x="51" y="63" width="36" height="13.5" rx="6.75" fill="#0f766e" />
+  <rect x="51" y="87" width="27" height="13.5" rx="6.75" fill="#0f766e" />
+  <rect x="51" y="111" width="36" height="13.5" rx="6.75" fill="#0f766e" opacity="0.35" />
+  <rect x="100.5" y="72" width="12" height="36" rx="6" fill="#f59e0b" />
+  <rect x="118.5" y="55.5" width="12" height="69" rx="6" fill="#f59e0b" />
+  <rect x="136.5" y="72" width="12" height="36" rx="6" fill="#f59e0b" />
 </svg>

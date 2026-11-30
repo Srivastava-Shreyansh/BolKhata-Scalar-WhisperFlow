@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { BolKhataLogo } from "@/components/shared/BolKhataLogo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -58,7 +59,7 @@ export default function LoginPage() {
     <section className="flex-1 flex flex-col justify-center p-6 bg-slate-50">
       <div className="mb-6 text-center">
         <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-700 text-xl font-bold text-white shadow-sm">
-          BK
+          <BolKhataLogo className="h-12 w-12" />
         </div>
         <h1 className="text-2xl font-bold text-slate-900">BolKhata</h1>
         <p className="mt-1 text-sm text-slate-600">

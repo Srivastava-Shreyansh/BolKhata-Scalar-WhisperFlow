@@ -27,11 +27,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased bg-slate-100 text-slate-900">
+      <body className="antialiased bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <ServiceWorkerRegister />
-        <div className="mx-auto min-h-dvh w-full max-w-md bg-white shadow-sm flex flex-col">
-          {children}
-        </div>
+        {children}
       </body>
     </html>
   );

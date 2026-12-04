@@ -16,10 +16,12 @@ export default async function AppLayout({
   }
 
   return (
-    <div className="flex flex-1 flex-col min-h-dvh">
-      <AppHeader shopName={session.shopName} isDemoSeed={session.isDemoSeed} />
-      <main className="flex-1 flex flex-col">{children}</main>
-      <TabBar />
+    <div className="min-h-dvh w-full bg-[var(--bg-muted)]">
+      <div className="mx-auto min-h-dvh w-full max-w-md bg-[var(--bg-surface)] shadow-sm flex flex-col">
+        <AppHeader shopName={session.shopName} isDemoSeed={session.isDemoSeed} />
+        <main className="flex-1 flex flex-col">{children}</main>
+        <TabBar />
+      </div>
     </div>
   );
 }
